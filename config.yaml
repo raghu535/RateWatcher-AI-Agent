@@ -1,0 +1,103 @@
+timezone: America/Los_Angeles
+
+# Edit these rules to your preferences
+rules:
+  - name: arm_trigger
+    where: product == "7/6 ARM" and market == "CA"
+    any_of:
+      - change_day <= -0.10    # drop by at least 0.10%
+      - rate <= 5.75
+    notify:
+      - slack
+      - email
+
+  - name: fixed30_drop
+    where: product == "30y fixed" and market == "CA"
+    any_of:
+      - change_day <= -0.10
+    notify:
+      - slack
+
+  - name: heloc_news
+    where: product == "HELOC avg"
+    any_of:
+      - headline_contains: ["rate", "update", "APR", "cut"]
+    notify:
+      - email
+
+# Sources to poll. frequency_minutes is a minimum gap between polls.
+sources:
+  - id: bankrate_ca
+    site: bankrate
+    params:
+      market: CA
+    frequency_minutes: 720
+
+  - id: mnd_nat
+    site: mortgagenewsdaily
+    params: {}
+    frequency_minutes: 360
+
+  - id: freddie_pmms
+    site: freddie_pmms
+    params: {}
+    frequency_minutes: 10080   # weekly
+
+  - id: nerdwallet_ca
+    site: nerdwallet
+    params:
+      market: CA
+    frequency_minutes: 720
+
+  - id: forbes_heloc
+    site: forbes_heloc
+    params: {}
+    frequency_minutes: 720
+
+alerts:
+  slack:
+    webhook_url: "https://hooks.slack.com/services/YOUR/WEBHOOK/URL"
+  email:
+    smtp_host: "smtp.gmail.com"
+    smtp_port: 587
+    username: "your_email@example.com"
+    password: "app_password_here"
+    from_addr: "your_email@example.com"
+    to_addrs: ["you@example.com"]
+
+# Reddit r/Mortgages posts (headlines often include rate discussions, lender news, policy updates)
+  - id: reddit_mortgages
+    site: reddit
+    params:
+      subreddit: Mortgages
+    frequency_minutes: 120
+
+
+- name: reddit_rate_watch
+  where: product == "discussion"
+  any_of:
+    - headline_contains: ["rate", "ARM", "HELOC", "California", "Bay Area", "refi"]
+  notify:
+    - slack
+
+
+# Additional subs: RealEstate and personalfinance
+  - id: reddit_realestate
+    site: reddit
+    params:
+      subreddit: RealEstate
+    frequency_minutes: 120
+
+  - id: reddit_personalfinance
+    site: reddit
+    params:
+      subreddit: personalfinance
+    frequency_minutes: 120
+
+
+- name: reddit_low_rate_headline
+  where: product == "discussion" and rate is not None
+  any_of:
+    - rate <= 5.75
+  notify:
+    - slack
